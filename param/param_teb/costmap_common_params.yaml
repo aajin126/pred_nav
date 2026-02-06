@@ -1,0 +1,38 @@
+footprint: "[[-0.17, -0.17], [-0.17, 0.17], [0.17, 0.17], [0.17, -0.17]]"  # 원하는 모양으로 수정
+# footprint: 0.0 # 원형이 아니라면 0으로 설정
+
+transform_tolerance: 0.2
+map_type: costmap
+
+obstacle_layer:
+ enabled: true
+ obstacle_range: 3.0 # Only obstacles within this distance are added to the cost map.(m)
+ raytrace_range: 4.0 #Maximum distance from the sensor to detect the space behind the obstacle (the area where the ray is shot and detected)
+ inflation_radius: 0.21
+ track_unknown_space: true
+ combination_method: 1
+ observation_sources: laser_scan_sensor camera
+ laser_scan_sensor:
+  sensor_frame: laser_link
+  data_type: LaserScan
+  topic: /scan
+  marking: true
+  clearing: true
+ camera:
+  data_type: PointCloud2
+  topic: /camera/depth/points
+  marking: true
+  clearing: true
+  min_obstacle_height: 0.0
+  max_obstacle_height: 2.0
+
+inflation_layer:
+  enabled:              true
+  cost_scaling_factor:  2.0  # exponential rate at which the obstacle cost drops off (default: 10)
+  inflation_radius:     0.2 # max. distance from an obstacle at which costs are incurred for planning paths.
+
+static_layer:
+  enabled:              false
+  map_topic:            "/map"
+
+

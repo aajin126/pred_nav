@@ -1,0 +1,118 @@
+<launch>
+  <arg name="enable_groups" default="true"/>
+  <arg name="default_queue_size" default="10"/>
+  <arg name="world_file" default="xcorridor" />
+  <arg name="scene_file" default="$(find sim_arena)/worlds/$(arg world_file)/scenarios/default.xml"/>
+  <arg name="world_name" default="$(find sim_arena)/worlds/$(arg world_file)/worlds/$(arg world_file).world"/>
+  <arg name="statistics_file"   default="$(find scope_nav)/src/model/truncnorm_skewcauchy_statistics_tables/truncnorm_skewcauchy_entropy_pred_time_6.npy"/>
+  <arg name="model_file"   default="$(find scope_nav)/src/model/so_scope_model.pth"/>
+  <arg name="initial_pose_x" default="0.0"/>
+  <arg name="initial_pose_y" default="3.0"/>
+  <arg name="initial_pose_a" default="-1.57"/>
+  
+  <env name="GAZEBO_MODEL_PATH" value="$(find sim_arena)/worlds/$(arg world_file)/models" />
+
+  <env name="GAZEBO_PLUGIN_PATH" value="$(find pedsim_gazebo_plugin)"/>
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name" value="$(find sim_arena)/worlds/$(arg world_file)/worlds/$(arg world_file).world"/>
+    <arg name="paused" value="false"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="gui" value="true"/>
+    <arg name="headless" value="false"/> 
+    <arg name="debug" value="false"/>
+  </include>
+
+  <!-- jackal -->
+  <arg name="front_laser" default="true" />
+  <arg name="default_config" value="front_laser" if="$(arg front_laser)" />
+  <arg name="default_config" value="base" unless="$(arg front_laser)" />
+  <arg name="config" default="$(arg default_config)" />
+  <arg name="joystick" default="false" />
+  
+  <!-- Spawn Jackal -->
+  <include file="$(find jackal_gazebo)/launch/spawn_jackal.launch">
+    <arg name="x" value="0.0" />
+    <arg name="y" value="3.0" />
+    <arg name="z" value="0.1" />
+    <arg name="yaw" value="-1.57" />
+    <arg name="config" value="$(arg config)" />
+    <arg name="joystick" value="$(arg joystick)" />
+  </include>
+
+  <node pkg="pedsim_gazebo_plugin" type="spawn_pedsim_agents.py" name="spawn_pedsim_agents"  output="screen">
+  </node>
+  
+  <node name="pedsim_simulator" pkg="pedsim_simulator" type="pedsim_simulator" output="screen">
+    <param name="default_queue_size" value="$(arg default_queue_size)" type="int"/>
+    <param name="scene_file" value="$(arg scene_file)" type="string"/>
+    <param name="enable_groups" value="$(arg enable_groups)" type="bool"/>
+    <param name="frame_id"  value="map" />
+  </node>
+
+  <node pkg="dyna_hj" type="walls_publisher.py" name="walls_publisher" output="screen">
+    <param name="map_pgm" value="$(find sim_arena)/worlds/$(arg world_file)/map/map.pgm"/>
+    <param name="map_yaml" value="$(find sim_arena)/worlds/$(arg world_file)/map/map.yaml"/>
+    <param name="obstacles_file" value="$(find sim_arena)/worlds/$(arg world_file)/scenarios/obstacle.xml"/>
+  </node>
+
+  <include file="$(find pedsim_visualizer)/launch/visualizer.launch"/>
+
+  <!-- Map Server-->
+  <arg name="map_file" default="$(find sim_arena)/worlds/$(arg world_file)/map/map.yaml" />
+  <node name="map_server" pkg="map_server" type="map_server" args="$(arg map_file)" output="screen">
+  </node>
+
+  <node pkg="gazebo_fake_localization" type="gazebo_fake_localization" name="gazebo_fake_localization" output="screen">
+    <param name="base_frame_id" value="base_link"/>
+    <param name="odom_frame_id" value="odom"/>
+    <param name="gazebo_frame_id" value="map"/>
+    <param name="model_name" value="jackal"/> 
+    <param name="freq" value="30"/> 
+  </node>
+
+  <!-- AMCL -->
+  <!--include file="$(find scope_nav)/launch/amcl_demo.launch">
+    <arg name="map_file" value="$(arg map_file)"/>
+    <arg name="initial_pose_x" value="$(arg initial_pose_x)"/>
+    <arg name="initial_pose_y" value="$(arg initial_pose_y)"/>
+    <arg name="initial_pose_a" value="$(arg initial_pose_a)"/>
+  </include-->
+
+  <!-- SCOPE Costmap Publisher -->
+  <include file="$(find scope_nav)/launch/scope_costmap_pub.launch">
+    <arg name="statistics_file" value="$(arg statistics_file)"/>
+    <arg name="model_file" value="$(arg model_file)"/>
+  </include>
+
+  <!-- Pedestrian Publisher -->
+  <node name="track_ped_pub" pkg="scope_nav" type="track_ped_pub.py" output="screen"/>
+
+  <!-- Goal visualization -->
+  <node pkg="scope_nav" name="scope_goal_visualize" type="goal_visualize.py" output="screen" />
+
+  <!-- RViz-->
+  <node pkg="rviz" type="rviz" name="rviz" args="-d $(find robot_gazebo)/rviz/navigation.rviz"/>
+
+  <arg name="cmd_vel_topic" default="/jackal_velocity_controller/cmd_vel" />
+  <arg name="odom_topic" default="/odometry/filtered" />
+
+  <arg name="move_forward_only" default="false"/>
+  <arg name="use_sim_time" value="true"/>
+
+  <arg name="msg" default="Starting TEB local planner." />
+  <!-- jackal -->
+  <node pkg="move_base" type="move_base" respawn="false" name="move_base" args="pub /msg std_msgs/String '$(arg msg)'" output="screen">
+  <param name="base_local_planner" value="teb_local_planner/TebLocalPlannerROS" />
+  <rosparam file="$(find dyna_hj)/param/param_jackal_teb/costmap_common_params.yaml" command="load" ns="local_costmap"/>
+  <rosparam file="$(find dyna_hj)/param/param_jackal_teb/costmap_common_params.yaml" command="load" ns="global_costmap"/>
+  <rosparam file="$(find dyna_hj)/param/param_jackal_teb/local_costmap_params.yaml" command="load" />
+  <rosparam file="$(find dyna_hj)/param/param_jackal_teb/global_costmap_params.yaml" command="load" />
+  <rosparam file="$(find dyna_hj)/param/param_jackal_teb/move_base_params.yaml" command="load" />
+  <rosparam file="$(find dyna_hj)/param/param_jackal_teb/teb_local_planner_params.yaml" command="load" />
+
+  <remap from="cmd_vel" to="$(arg cmd_vel_topic)"/>
+  <remap from="odom" to="$(arg odom_topic)"/>
+
+  <param name="TebLocalPlannerROS/map_frame" value="odom"/>
+  </node>
+</launch>

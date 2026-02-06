@@ -1,0 +1,64 @@
+<!-- -->
+<launch>
+
+  <arg name="enable_groups" default="true"/>
+  <arg name="default_queue_size" default="10"/>
+  <arg name="world_file" default="xcorridor" />
+  <arg name="scene_file" default="$(find sim_arena)/worlds/$(arg world_file)/scenarios/default.xml"/>
+  <arg name="world_name" default="$(find sim_arena)/worlds/$(arg world_file)/worlds/$(arg world_file).world"/>
+
+  
+  <env name="GAZEBO_MODEL_PATH" value="$(find sim_arena)/worlds/$(arg world_file)/models" />
+
+  <env name="GAZEBO_PLUGIN_PATH" value="$(find pedsim_gazebo_plugin)"/>
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name" value="$(find sim_arena)/worlds/$(arg world_file)/worlds/$(arg world_file).world"/>
+    <arg name="paused" value="false"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="gui" value="true"/>
+    <arg name="headless" value="false"/> 
+    <arg name="debug" value="false"/>
+  </include>
+  
+  <!-- former -->
+  <!--include file="$(find dyna_hj)/launch/includes/former.launch.xml">
+    <arg name="init_pose" value="-x 0 -y 0 -z 0.1"/>
+  </include-->
+
+  <!-- jackal -->
+  <arg name="front_laser" default="true" />
+  <arg name="default_config" value="front_laser" if="$(arg front_laser)" />
+  <arg name="default_config" value="base" unless="$(arg front_laser)" />
+  <arg name="config" default="$(arg default_config)" />
+  <arg name="joystick" default="false" />
+  
+  <!-- Spawn Jackal -->
+  <include file="$(find jackal_gazebo)/launch/spawn_jackal.launch">
+    <arg name="x" value="0.0" />
+    <arg name="y" value="3.0" />
+    <arg name="z" value="0.1" />
+    <arg name="yaw" value="-1.57" />
+    <arg name="config" value="$(arg config)" />
+    <arg name="joystick" value="$(arg joystick)" />
+  </include>
+
+
+  <node pkg="pedsim_gazebo_plugin" type="spawn_pedsim_agents.py" name="spawn_pedsim_agents"  output="screen">
+  </node>
+  
+  <node name="pedsim_simulator" pkg="pedsim_simulator" type="pedsim_simulator" output="screen">
+    <param name="default_queue_size" value="$(arg default_queue_size)" type="int"/>
+    <param name="scene_file" value="$(arg scene_file)" type="string"/>
+    <param name="enable_groups" value="$(arg enable_groups)" type="bool"/>
+    <param name="frame_id"  value="map" />
+  </node>
+
+  <node pkg="dyna_hj" type="walls_publisher.py" name="walls_publisher" output="screen">
+    <param name="map_pgm" value="$(find sim_arena)/worlds/$(arg world_file)/map/map.pgm"/>
+    <param name="map_yaml" value="$(find sim_arena)/worlds/$(arg world_file)/map/map.yaml"/>
+    <param name="obstacles_file" value="$(find sim_arena)/worlds/$(arg world_file)/scenarios/obstacle.xml"/>
+  </node>
+
+  <include file="$(find pedsim_visualizer)/launch/visualizer.launch"/>
+
+</launch>

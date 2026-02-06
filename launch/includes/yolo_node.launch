@@ -1,0 +1,14 @@
+<launch>
+  <param name="use_sim_time" value="true"/>
+
+  <node pkg="dyna_hj" type="yolo_node.py" name="yolo" output="screen">
+    <param name="model_path" value="$(env HOME)/.cache/ultralytics/yolo11n.pt"/>
+    <param name="image_topic" value="/realsense/camera/color/image_raw"/>
+    <param name="camera_info_topic" value="/realsense/camera/color/camera_info"/>
+    <param name="conf_thres" value="0.1"/>
+    <param name="iou_thres" value="0.6"/>
+    <param name="imgsz" value="640"/>
+    <param name="device" value="cuda:0"/>
+    <param name="half" value="true"/>
+  </node>
+</launch>
